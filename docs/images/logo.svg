@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Shan.ImageCompressor logo">
   <rect width="512" height="512" rx="96" fill="#1D4ED8"/>
-  <rect x="96" y="120" width="320" height="272" rx="28" fill="#FFFFFF"/>
-  <circle cx="320" cy="200" r="28" fill="#FBBF24"/>
-  <polygon points="112,376 212,252 276,330 328,276 400,376" fill="#1D4ED8"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 36V92M232 70L256 94L280 70"/>
-    <path d="M256 476V420M232 442L256 418L280 442"/>
-  </g>
+  <rect x="96" y="112" width="320" height="288" rx="28" fill="#FFFFFF"/>
+  <circle cx="320" cy="198" r="30" fill="#1D4ED8"/>
+  <polygon points="112,384 212,250 276,332 328,274 400,384" fill="#1D4ED8"/>
 </svg>

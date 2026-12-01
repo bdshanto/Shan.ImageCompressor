@@ -9,7 +9,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>Shan.ImageCompressor</PackageId>
-    <Version>2.0.3</Version>
+    <Version>2.0.4</Version>
     <Title>Shan.ImageCompressor - image compression and resizing for .NET</Title>
     <Authors>Hasibul Islam Shanto</Authors>
     <Description>Free, zero-dependency image compression and resizing library for .NET and C# (.NET 5 to .NET 11, ASP.NET Core, cross-platform, no System.Drawing, SkiaSharp or ImageSharp). Compress JPEG, PNG, GIF (animated too), WebP, BMP, TIFF, TGA, PNM and QOI images to a target file size (e.g. under 500 KB), resize to a box, crop, rotate, mirror, convert to JPEG/PNG, strip EXIF/GPS metadata, auto-orient, ICC-to-sRGB colour conversion. Safe for user uploads. MIT licensed.</Description>

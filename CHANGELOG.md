@@ -2,6 +2,16 @@
 
 All notable changes are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows SemVer.
 
+## [2.0.4] - 2026-12-01
+
+### Fixed
+
+- The logo now shows in the README on nuget.org: it is loaded from an absolute `raw.githubusercontent.com` URL, because NuGet does not resolve relative image paths in HTML.
+
+### Changed
+
+- The logo is simpler: a plain photo icon in two colours. The README comparison table now says the target size is yours to choose (`TargetSizeBytes`). No code changes.
+
 ## [2.0.3] - 2026-12-01
 
 ### Changed
