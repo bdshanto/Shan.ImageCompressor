@@ -2,6 +2,12 @@
 
 All notable changes are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows SemVer.
 
+## [2.0.5] - 2026-12-01
+
+### Fixed
+
+- The logo now shows in the README on nuget.org. 2.0.4 used an HTML `<img>` tag, which NuGet does not render (it showed the tag as text); the README now uses Markdown image syntax with the absolute URL. No code changes.
+
 ## [2.0.4] - 2026-12-01
 
 ### Fixed

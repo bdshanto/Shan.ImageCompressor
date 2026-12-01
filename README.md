@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/bdshanto/Shan.ImageCompressor/main/docs/images/logo.png" alt="Shan.ImageCompressor logo" width="128" height="128">
-</p>
+![Shan.ImageCompressor logo](https://raw.githubusercontent.com/bdshanto/Shan.ImageCompressor/main/docs/images/logo.png)
 
 # Shan.ImageCompressor — image compression and resizing for .NET
 
