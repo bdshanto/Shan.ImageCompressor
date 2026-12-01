@@ -8,7 +8,7 @@ Shan.ImageCompressor is MIT licensed (see [LICENSE](LICENSE)) and has no package
 |---|---|---|
 | [`docs/images/logo.svg`](docs/images/logo.svg), [`docs/images/logo.png`](docs/images/logo.png) | Hasibul Islam Shanto, drawn for this project | MIT, like the rest of the repository |
 
-The logo is original artwork (a photo frame with two arrows squeezing it), not taken from any third-party image or icon set. The package icon in the NuGet listing is `logo.png`.
+The logo is original artwork (a plain photo icon in two colours), not taken from any third-party image or icon set. The package icon in the NuGet listing is `logo.png`.
 
 ## Specifications the codecs implement
 
