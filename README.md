@@ -1,6 +1,59 @@
-# Shan.ImageCompressor
+<p align="center">
+  <img src="docs/images/logo.png" alt="Shan.ImageCompressor logo" width="128" height="128">
+</p>
 
-Compress JPEG, PNG, GIF (animated too), WebP, BMP, TIFF, TGA, PNM and QOI images toward a target file size, and resize, crop, rotate and mirror them on the way. **No dependencies** — the image codecs are part of the package, so there is no third-party imaging library (and no third-party licence) to worry about.
+# Shan.ImageCompressor — image compression and resizing for .NET
+
+[![NuGet](https://img.shields.io/nuget/v/Shan.ImageCompressor.svg?logo=nuget)](https://www.nuget.org/packages/Shan.ImageCompressor)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Shan.ImageCompressor.svg?logo=nuget)](https://www.nuget.org/packages/Shan.ImageCompressor)
+[![.NET](https://img.shields.io/badge/.NET-5%20to%2011-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#why-shanimagecompressor)
+
+**A free, MIT-licensed .NET image compression library with zero dependencies.** Compress and resize JPEG, PNG, GIF (animated too), WebP, BMP, TIFF, TGA, PNM and QOI images in **C#** toward a target file size (for example "under 500 KB"), and crop, rotate and mirror them on the way. It works in **ASP.NET Core**, Blazor, Minimal APIs, Web API, worker services, console apps, Azure Functions and AWS Lambda, on **.NET 5 through .NET 11** (including .NET 8, 9 and 10 LTS/current releases). The image codecs are part of the package, so there is no third-party imaging library (and no third-party licence) to worry about.
+
+```
+dotnet add package Shan.ImageCompressor
+```
+
+Typical uses: shrink photo uploads before saving them to disk, a database or blob storage (Azure Blob, S3); make thumbnails and web-friendly images; strip EXIF/GPS metadata from user uploads; fix phone-photo orientation; convert PNG/WebP/BMP/TIFF to JPEG; stay under an upload limit or an email attachment limit.
+
+## Highlights
+
+| | |
+|---|---|
+| **Compress to a target size** | `TargetSizeBytes = 500 * 1024` and it finds the quality and dimensions that fit |
+| **9 formats** | JPEG, PNG, GIF (animated), WebP, BMP, TIFF, TGA, PNM, QOI |
+| **0 dependencies** | No native libraries, no `libgdiplus`, no licence key |
+| **.NET 5 to .NET 11** | A build per runtime, on Windows, Linux, macOS, Docker |
+| **Edit while compressing** | Resize to a box, crop, rotate, mirror, Lanczos/bicubic/bilinear filters |
+| **Privacy by default** | Strips EXIF, GPS, XMP and IPTC; applies EXIF orientation first |
+| **Upload-safe** | Detects format from bytes, `MaxPixels` guard, never anything but `InvalidImageException` on bad input |
+| **MIT** | Free for commercial use |
+
+## How it compares
+
+| | Shan.ImageCompressor | System.Drawing.Common | SixLabors.ImageSharp | SkiaSharp | Magick.NET |
+|---|---|---|---|---|---|
+| Works on Linux/macOS | yes | no (Windows only since .NET 6) | yes | yes | yes |
+| Native binaries to deploy | **none** | GDI+ | none | yes | yes |
+| Package dependencies | **0** | 0 | 0 | native assets | native assets |
+| Licence for commercial use | **MIT** | MIT | Split Licence (paid above a revenue threshold) | MIT | Apache-2.0 |
+| Compress to a file-size target | **built in** | you write the loop | you write the loop | you write the loop | you write the loop |
+| Animated GIF stays animated | yes | no | yes | no | yes |
+
+Those libraries are far broader (drawing, text, filters, more formats to write); this one is deliberately small and does one job: make images fit a size. Check each project's current licence and platform notes before you decide.
+
+## Why Shan.ImageCompressor?
+
+- **Zero dependencies.** No native binaries, no `libgdiplus`, no SkiaSharp/ImageMagick runtime packages, no licence key. It is plain managed C#, so it runs the same on Windows, Linux, macOS, Docker and Alpine, and has nothing extra to trim, patch or audit.
+- **Cross-platform and server-safe.** Unlike `System.Drawing` (Windows-only since .NET 6), it has no GDI+ dependency.
+- **Target-size driven.** Say "make this at most 300 KB" and it steps JPEG quality and dimensions down until it fits, instead of you guessing a quality number.
+- **Safe on untrusted uploads.** Real format detection from the bytes, a `MaxPixels` guard against decompression bombs, and corrupt input only ever raises `InvalidImageException`.
+- **Privacy by default.** EXIF, GPS, XMP and IPTC metadata are removed unless you opt in.
+- **Free for commercial use.** MIT licence, no revenue threshold.
+
+## Features
 
 - Detects the real format from the bytes, not the client-claimed content type
 - Opaque images become JPEG (quality stepped down, then dimensions); images with real transparency stay PNG
@@ -179,6 +232,54 @@ new ImageCompressionOptions
 By default all metadata is dropped — that removes GPS locations from user uploads — and an embedded RGB profile is applied to the pixels first, so wide-gamut photos keep their colours after the profile is gone. Profiles built from lookup tables (CMYK, some printer profiles) are not converted.
 
 Output is always JPEG (baseline, 4:2:0 chroma below quality 90, 4:4:4 from 90 up) or PNG (8-bit RGB/RGBA). Compare against libjpeg at the same quality: file sizes land within about 2%.
+
+## ASP.NET Core upload example
+
+Compress an uploaded image before storing it (Minimal API):
+
+```csharp
+app.MapPost("/upload", async (IFormFile file, CancellationToken ct) =>
+{
+    await using var input = file.OpenReadStream();
+    var result = await ImageCompressor.CompressAsync(input,
+        new ImageCompressionOptions { TargetSizeBytes = 500 * 1024, MaxWidth = 1920, MaxHeight = 1080 }, ct);
+
+    var path = Path.Combine("uploads", Guid.NewGuid() + result.Extension);
+    await using var output = File.Create(path);
+    await result.Content.CopyToAsync(output, ct);
+    return Results.Ok(new { path, result.WasCompressed });
+});
+```
+
+## FAQ
+
+**How do I compress an image in C#?**
+Install the package and call `ImageCompressor.Compress(bytes, new ImageCompressionOptions { TargetSizeBytes = 300 * 1024 })`, or the `CompressAsync` version for streams.
+
+**How do I reduce image file size in .NET without ImageSharp, SkiaSharp or System.Drawing?**
+Use this library: it carries its own JPEG, PNG, GIF and WebP codecs, so there is nothing else to install and no native library to deploy.
+
+**Does it work on Linux, Docker and Azure?**
+Yes. It is managed code with no native dependencies, so it runs anywhere .NET runs.
+
+**Which .NET versions are supported?**
+.NET 5, 6, 7, 8, 9, 10 and 11, each with its own build in the package.
+
+**Can it convert PNG, WebP, BMP or TIFF to JPEG?**
+Yes. Opaque images are written as JPEG, images with real transparency as PNG, and you can force either with `Output`.
+
+**Does it remove EXIF and GPS data?**
+By default, yes (set `KeepMetadata = true` to keep it). The EXIF orientation is applied to the pixels first, so photos stay upright.
+
+**Can it compress animated GIFs?**
+Yes, they stay animated; frames, timing and the loop count are kept.
+
+**Is it free for commercial use?**
+Yes, MIT licensed, with no dependencies that carry their own licence terms.
+
+## Also searched as
+
+image compressor C#, compress image .NET, reduce image size C#, resize image ASP.NET Core, image optimization .NET, jpeg compression C#, png compression .NET, webp to jpeg C#, convert image to jpeg C#, create thumbnail .NET, remove EXIF metadata C#, compress image to 100KB/200KB/500KB, image upload size limit .NET, System.Drawing alternative, ImageSharp alternative, cross-platform image library .NET.
 
 ## Notes
 

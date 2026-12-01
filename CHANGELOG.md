@@ -2,6 +2,13 @@
 
 All notable changes are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows SemVer.
 
+## [2.0.3] - 2026-12-01
+
+### Changed
+
+- Package metadata and README only, no code changes: a keyword-rich description and tags (image compression, resize, thumbnail, ASP.NET Core, .NET 5 to 11, cross-platform, zero dependency), a package title, and a README with badges, install line, an ASP.NET Core upload example and an FAQ, so the package is easier to find in NuGet and web search.
+- Added a logo (`docs/images/logo.svg` and `logo.png`), shown in the README and used as the NuGet package icon, and a `CREDITS.md` listing the specifications and reference tools the library was built and checked against.
+
 ## [2.0.2] - 2026-11-26
 
 ### Changed
