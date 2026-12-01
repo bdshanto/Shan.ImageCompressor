@@ -39,7 +39,7 @@ Typical uses: shrink photo uploads before saving them to disk, a database or blo
 | Native binaries to deploy | **none** | GDI+ | none | yes | yes |
 | Package dependencies | **0** | 0 | 0 | native assets | native assets |
 | Licence for commercial use | **MIT** | MIT | Split Licence (paid above a revenue threshold) | MIT | Apache-2.0 |
-| Compress to a file-size target | **built in** | you write the loop | you write the loop | you write the loop | you write the loop |
+| Compress to a file-size target you choose | **yes, one option: `TargetSizeBytes`** | you write the loop | you write the loop | you write the loop | you write the loop |
 | Animated GIF stays animated | yes | no | yes | no | yes |
 
 Those libraries are far broader (drawing, text, filters, more formats to write); this one is deliberately small and does one job: make images fit a size. Check each project's current licence and platform notes before you decide.
