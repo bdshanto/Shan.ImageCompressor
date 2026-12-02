@@ -2,6 +2,12 @@
 
 All notable changes are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows SemVer.
 
+## [2.0.6] - 2026-12-02
+
+### Fixed
+
+- A corrupt TIFF whose `RowsPerStrip` tag is 0 no longer escapes as `DivideByZeroException`; it now surfaces as `InvalidDataException`, like every other corrupt input. Found by the randomized corruption test in CI.
+
 ## [2.0.5] - 2026-12-01
 
 ### Fixed
