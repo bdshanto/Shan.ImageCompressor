@@ -6,7 +6,9 @@ All notable changes are documented here. Format follows [Keep a Changelog](https
 
 ### Fixed
 
-- The logo now shows in the README on nuget.org. 2.0.4 used an HTML `<img>` tag, which NuGet does not render (it showed the tag as text); the README now uses Markdown image syntax with the absolute URL. No code changes.
+- The logo now shows in the README on nuget.org. 2.0.4 used an HTML `<img>` tag, which NuGet does not render (it showed the tag as text); the README now uses Markdown image syntax with the absolute URL. No code changes to the library apart from the fix below.
+
+- A corrupt TIFF whose `RowsPerStrip` tag is 0 no longer escapes as `DivideByZeroException`; it now surfaces as `InvalidDataException`, like every other corrupt input. Found by the randomized corruption test in CI (the first 2.0.5 build failed on it, so 2.0.5 was never published).
 
 ## [2.0.4] - 2026-12-01
 

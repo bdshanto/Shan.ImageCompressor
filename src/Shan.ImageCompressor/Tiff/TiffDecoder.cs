@@ -102,6 +102,7 @@ internal sealed class TiffDecoder
         var photometric = (int)One(262, 1);
         var spp = (int)One(277, 1);
         var rowsPerStrip = (int)Math.Min(One(278, (uint)height), (uint)height);
+        if (rowsPerStrip < 1) throw new InvalidDataException("The TIFF has an invalid RowsPerStrip.");
         var planar = One(284, 1);
         var predictor = (int)One(317, 1);
         orientation = (int)One(274, 1);
