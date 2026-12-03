@@ -1,6 +1,6 @@
 namespace Shan.ImageCompressor;
 
-/// <summary>How pixels are blended when an image is made smaller.</summary>
+/// <summary>How pixels are blended when an image is resized. When enlarging, <see cref="Box"/> keeps hard pixel edges and the others smooth them.</summary>
 public enum ResizeFilter
 {
     /// <summary>Exact area averaging. Fast, never rings or overshoots, and the default.</summary>

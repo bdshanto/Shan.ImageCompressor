@@ -1,13 +1,21 @@
 namespace Shan.ImageCompressor.Processing;
 
-/// <summary>Shrinks an image (exact area averaging by default, or a bilinear/bicubic/Lanczos filter), weighting colour by alpha so transparent pixels don't bleed into edges.</summary>
+/// <summary>Resizes an image (exact area averaging by default, or a bilinear/bicubic/Lanczos filter), weighting colour by alpha so transparent pixels don't bleed into edges.</summary>
 internal static class Resizer
 {
+    /// <summary>Makes the image smaller, never bigger: each dimension is clamped to the source's.</summary>
     public static RgbaImage Shrink(RgbaImage source, int width, int height, ResizeFilter filter = ResizeFilter.Box)
     {
         if (width >= source.Width && height >= source.Height) return source;
-        width = Math.Clamp(width, 1, source.Width);
-        height = Math.Clamp(height, 1, source.Height);
+        return Resize(source, Math.Clamp(width, 1, source.Width), Math.Clamp(height, 1, source.Height), filter);
+    }
+
+    /// <summary>Resizes to exactly <paramref name="width"/> × <paramref name="height"/>, enlarging or shrinking each axis independently.</summary>
+    public static RgbaImage Resize(RgbaImage source, int width, int height, ResizeFilter filter = ResizeFilter.Box)
+    {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        if (width == source.Width && height == source.Height) return source;
 
         var horizontal = ResampleRows(source.Pixels, source.Width, source.Height, width, filter);
         var transposed = Transpose(horizontal, width, source.Height);

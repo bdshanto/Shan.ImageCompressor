@@ -58,7 +58,7 @@ Those libraries are far broader (drawing, text, filters, more formats to write);
 - Applies EXIF orientation, and drops all metadata (EXIF/GPS/XMP/IPTC) — a decoded-and-re-encoded image carries none
 - **Animated GIFs stay animated**: every frame, its timing and the loop count are kept, and the palette and pixels are reduced until the file fits
 - **WebP** input, lossy and lossless (including transparency), decoded bit-for-bit like libwebp
-- Resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
+- Resize by pixels or percentage like Paint (`ResizeWidth`/`ResizeHeight`/`ResizePercentage`, with `MaintainAspectRatio`), resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
 - Images already within the target size are returned untouched (unless you asked for an edit that changes the pixels)
 - Refuses oversized images (`MaxPixels`) before allocating pixel memory, so a small file can't expand into gigabytes
 
@@ -149,7 +149,7 @@ var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
 });
 ```
 
-Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizontal`/`FlipVertical`, then the `MaxWidth`/`MaxHeight` box, then the size-driven passes above. A crop that reaches past the edge is clipped; one that starts outside the image throws `ArgumentOutOfRangeException`.
+Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizontal`/`FlipVertical`, then the Paint-style resize below, then the `MaxWidth`/`MaxHeight` box, then the size-driven passes above. A crop that reaches past the edge is clipped; one that starts outside the image throws `ArgumentOutOfRangeException`.
 
 | `ResizeFilter` | Character |
 |---|---|
@@ -171,6 +171,41 @@ new ImageCompressionOptions { TargetSizeKilobytes = 2.5 };   // decimals are fin
 ```
 
 The default is 768 KB. If you already have a byte count (for example from a config value), `TargetSizeBytes` is the same setting in bytes; set either one, and the last one set wins.
+
+### Resizing by pixels or percentage (like Paint)
+
+Works like the Resize dialog in Windows Paint: give pixels or a percentage, keep the proportions or not. Unlike `MaxWidth`/`MaxHeight` it **can enlarge**.
+
+```csharp
+new ImageCompressionOptions { ResizeWidth = 800 };                    // 800 wide, height follows the proportions
+new ImageCompressionOptions { ResizeHeight = 600 };                   // 600 tall, width follows
+new ImageCompressionOptions { ResizeWidth = 800, ResizeHeight = 600 }; // fit inside 800 x 600, keeping the proportions
+new ImageCompressionOptions { ResizeWidth = 800, ResizeHeight = 600,
+                              MaintainAspectRatio = false };          // exactly 800 x 600, stretched if need be
+new ImageCompressionOptions { ResizePercentage = 50 };                // half the width and height (200 = double)
+```
+
+A complete example: resize a photo to 1024 x 768 pixels and save it.
+
+```csharp
+using Shan.ImageCompressor;
+
+var bytes = File.ReadAllBytes("photo.jpg");                 // say it is 4000 x 3000
+
+var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
+{
+    ResizeWidth = 1024,                                       // pixels, like Paint's "Horizontal"
+    ResizeHeight = 768,                                       // pixels, like Paint's "Vertical"
+    MaintainAspectRatio = false,                              // Paint's checkbox; true would fit inside 1024 x 768
+    TargetSizeKilobytes = 300,                                // optional: also keep the file at or under 300 KB
+});
+
+using var output = File.Create("photo-1024x768" + result.Extension);
+result.Content.CopyTo(output);                               // a 1024 x 768 JPEG
+result.Content.Dispose();
+```
+
+With `MaintainAspectRatio = false` and only one side given, the other side stays as it is. `ResizePercentage` cannot be combined with `ResizeWidth`/`ResizeHeight`. Once you ask for a size, the size-driven passes only lower JPEG quality (or the GIF palette) and never shrink below it, so raise `TargetSizeKilobytes` if you care more about the exact size than the file size. An enlargement past `MaxPixels` throws `ArgumentOutOfRangeException`. `Filter = ResizeFilter.Box` (the default) keeps hard pixel edges when enlarging; `Triangle`, `CatmullRom` and `Lanczos3` smooth them.
 
 ### Animated GIF
 
