@@ -41,7 +41,7 @@ public static class ImageCompressor
     public static ImageFormat DetectFormat(ReadOnlySpan<byte> content) => ImageFormatDetector.Detect(content);
 
     /// <summary>
-    /// Compresses an image only when it is bigger than <see cref="ImageCompressionOptions.TargetSizeBytes"/>; a small image is returned as-is.
+    /// Compresses an image only when it is bigger than <see cref="ImageCompressionOptions.TargetSizeKilobytes"/>; a small image is returned as-is.
     /// Opaque images become JPEG (quality stepped down, then dimensions); images with real transparency stay PNG (dimensions only),
     /// since JPEG would drop the alpha channel. EXIF orientation is applied and all metadata (EXIF/GPS/XMP/IPTC) is dropped.
     /// The input stream is read from its current position (position 0 when seekable) and not disposed.

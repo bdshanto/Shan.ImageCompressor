@@ -20,7 +20,7 @@ Typical uses: shrink photo uploads before saving them to disk, a database or blo
 
 | | |
 |---|---|
-| **Compress to a target size** | `TargetSizeBytes = 500 * 1024` and it finds the quality and dimensions that fit |
+| **Compress to a target size** | `TargetSizeKilobytes = 500` and it finds the quality and dimensions that fit |
 | **9 formats** | JPEG, PNG, GIF (animated), WebP, BMP, TIFF, TGA, PNM, QOI |
 | **0 dependencies** | No native libraries, no `libgdiplus`, no licence key |
 | **.NET 5 to .NET 11** | A build per runtime, on Windows, Linux, macOS, Docker |
@@ -37,7 +37,7 @@ Typical uses: shrink photo uploads before saving them to disk, a database or blo
 | Native binaries to deploy | **none** | GDI+ | none | yes | yes |
 | Package dependencies | **0** | 0 | 0 | native assets | native assets |
 | Licence for commercial use | **MIT** | MIT | Split Licence (paid above a revenue threshold) | MIT | Apache-2.0 |
-| Compress to a file-size target you choose | **yes, one option: `TargetSizeBytes`** | you write the loop | you write the loop | you write the loop | you write the loop |
+| Compress to a file-size target you choose | **yes, one option: `TargetSizeKilobytes`** | you write the loop | you write the loop | you write the loop | you write the loop |
 | Animated GIF stays animated | yes | no | yes | no | yes |
 
 Those libraries are far broader (drawing, text, filters, more formats to write); this one is deliberately small and does one job: make images fit a size. Check each project's current licence and platform notes before you decide.
@@ -66,7 +66,7 @@ Those libraries are far broader (drawing, text, filters, more formats to write);
 using Shan.ImageCompressor;
 
 await using var file = File.OpenRead("photo.jpg");
-var result = await ImageCompressor.CompressAsync(file, new ImageCompressionOptions { TargetSizeBytes = 500 * 1024 });
+var result = await ImageCompressor.CompressAsync(file, new ImageCompressionOptions { TargetSizeKilobytes = 500 });
 
 await using var output = File.Create("photo" + result.Extension);
 await result.Content.CopyToAsync(output);
@@ -118,13 +118,13 @@ It covers compression, resizing, editing (box, crop, rotate, mirror, filters), o
 
 ### Resizing to fit a size
 
-By default the library shrinks an image only as far as it needs to for the file to fit `TargetSizeBytes`, and you steer how:
+By default the library shrinks an image only as far as it needs to for the file to fit `TargetSizeKilobytes`, and you steer how:
 
 ```csharp
 // Fit in 150 KB, but never go below 1000 px wide, and shrink gently (5 % per step) so detail is lost slowly.
 var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
 {
-    TargetSizeBytes = 150 * 1024,
+    TargetSizeKilobytes = 150,
     MinWidth = 1000,      // the width lands exactly on this, never under it
     ShrinkFactor = 0.95,  // each step multiplies both dimensions by this
     MinQuality = 75,      // JPEG quality stops stepping down here; after that, only pixels are removed
@@ -160,12 +160,24 @@ Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizon
 
 All filters weight colour by alpha, so transparent pixels never bleed into edges, and give identical output on one core or many.
 
+### Setting the target size
+
+Give the size in kilobytes; no arithmetic needed. 1 KB = 1024 bytes.
+
+```csharp
+new ImageCompressionOptions { TargetSizeKilobytes = 500 };   // 500 KB or less
+new ImageCompressionOptions { TargetSizeKilobytes = 1536 };  // 1.5 MB (1.5 x 1024 KB)
+new ImageCompressionOptions { TargetSizeKilobytes = 2.5 };   // decimals are fine
+```
+
+The default is 768 KB. If you already have a byte count (for example from a config value), `TargetSizeBytes` is the same setting in bytes; set either one, and the last one set wins.
+
 ### Animated GIF
 
 An animated GIF that needs compressing stays an animated GIF. Every frame is composed the way a viewer shows it (disposal methods and transparency respected), then re-encoded with one shared palette, and each frame stores only the rectangle that changed. Delays and the loop count are kept.
 
 ```csharp
-var result = ImageCompressor.Compress(gifBytes, new ImageCompressionOptions { TargetSizeBytes = 300 * 1024 });
+var result = ImageCompressor.Compress(gifBytes, new ImageCompressionOptions { TargetSizeKilobytes = 300 });
 // result.ContentType == "image/gif", result.Extension == ".gif"
 ```
 
@@ -240,7 +252,7 @@ app.MapPost("/upload", async (IFormFile file, CancellationToken ct) =>
 {
     await using var input = file.OpenReadStream();
     var result = await ImageCompressor.CompressAsync(input,
-        new ImageCompressionOptions { TargetSizeBytes = 500 * 1024, MaxWidth = 1920, MaxHeight = 1080 }, ct);
+        new ImageCompressionOptions { TargetSizeKilobytes = 500, MaxWidth = 1920, MaxHeight = 1080 }, ct);
 
     var path = Path.Combine("uploads", Guid.NewGuid() + result.Extension);
     await using var output = File.Create(path);
@@ -252,7 +264,7 @@ app.MapPost("/upload", async (IFormFile file, CancellationToken ct) =>
 ## FAQ
 
 **How do I compress an image in C#?**
-Install the package and call `ImageCompressor.Compress(bytes, new ImageCompressionOptions { TargetSizeBytes = 300 * 1024 })`, or the `CompressAsync` version for streams.
+Install the package and call `ImageCompressor.Compress(bytes, new ImageCompressionOptions { TargetSizeKilobytes = 300 })`, or the `CompressAsync` version for streams.
 
 **How do I reduce image file size in .NET without ImageSharp, SkiaSharp or System.Drawing?**
 Use this library: it carries its own JPEG, PNG, GIF and WebP codecs, so there is nothing else to install and no native library to deploy.

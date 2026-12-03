@@ -3,8 +3,29 @@ namespace Shan.ImageCompressor;
 /// <summary>Tuning for <see cref="ImageCompressor.CompressAsync"/> and the synchronous <c>Compress</c> overloads. The defaults suit web-bound uploads.</summary>
 public sealed class ImageCompressionOptions
 {
-    /// <summary>An image at or below this size is returned untouched. Default 768 KB.</summary>
-    public long TargetSizeBytes { get; set; } = 768 * 1024;
+    private const int BytesPerKilobyte = 1024;
+
+    /// <summary>
+    /// The file size to aim for, in kilobytes (1 KB = 1024 bytes): <c>TargetSizeKilobytes = 500</c> means "make it 500 KB or less".
+    /// An image at or below this size is returned untouched. Decimals are allowed (<c>1.5</c>, and <c>1536</c> for 1.5 MB). Default 768.
+    /// This is the same setting as <see cref="TargetSizeBytes"/>, in a friendlier unit: set either one, and the last one set wins.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to zero, a negative number, NaN or infinity.</exception>
+    public double TargetSizeKilobytes
+    {
+        get => (double)TargetSizeBytes / BytesPerKilobyte;
+        set
+        {
+            if (!(value > 0) || double.IsInfinity(value) || value * BytesPerKilobyte > long.MaxValue / 2)
+                throw new ArgumentOutOfRangeException(nameof(TargetSizeKilobytes), value, "Must be a positive number of kilobytes.");
+            TargetSizeBytes = Math.Max(1, (long)Math.Round(value * BytesPerKilobyte));
+        }
+    }
+
+    /// <summary>
+    /// The same setting as <see cref="TargetSizeKilobytes"/>, in exact bytes, for when you already have a byte count. Default 786432 (768 KB).
+    /// </summary>
+    public long TargetSizeBytes { get; set; } = 768 * BytesPerKilobyte;
 
     /// <summary>JPEG quality (1–100) to start from. Default 90.</summary>
     public int InitialQuality { get; set; } = 90;
@@ -31,7 +52,7 @@ public sealed class ImageCompressionOptions
     public OutputFormat Output { get; set; } = OutputFormat.Auto;
 
     /// <summary>
-    /// Fit the image inside this width, keeping its proportions; 0 (default) = no limit. Never enlarges. Unlike <see cref="TargetSizeBytes"/>
+    /// Fit the image inside this width, keeping its proportions; 0 (default) = no limit. Never enlarges. Unlike <see cref="TargetSizeKilobytes"/>
     /// this is applied even to a file that is already small, and the image is only re-encoded when it really is wider than this.
     /// </summary>
     public int MaxWidth { get; set; }

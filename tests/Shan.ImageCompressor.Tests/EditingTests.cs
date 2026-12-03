@@ -212,4 +212,42 @@ public class EditingTests
             ImageCompressor.Compress(png, new ImageCompressionOptions { Crop = new CropRegion(50, 0, 10, 10) }));
         Assert.Equal(nameof(ImageCompressionOptions.Crop), ex.ParamName);
     }
+
+    // ---- TargetSizeKilobytes ----
+
+    [Fact]
+    public void TargetSizeKilobytes_Is_TargetSizeBytes_In_Kilobytes()
+    {
+        var options = new ImageCompressionOptions();
+        Assert.Equal(768, options.TargetSizeKilobytes);
+
+        options.TargetSizeKilobytes = 500;
+        Assert.Equal(500 * 1024, options.TargetSizeBytes);
+
+        options.TargetSizeKilobytes = 1.5;
+        Assert.Equal(1536, options.TargetSizeBytes);
+
+        options.TargetSizeBytes = 2048; // the last one set wins
+        Assert.Equal(2, options.TargetSizeKilobytes);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void An_Unusable_TargetSizeKilobytes_Is_Rejected(double kilobytes)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new ImageCompressionOptions { TargetSizeKilobytes = kilobytes });
+        Assert.Equal(nameof(ImageCompressionOptions.TargetSizeKilobytes), ex.ParamName);
+    }
+
+    [Fact]
+    public void TargetSizeKilobytes_Drives_Compression()
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(600, 400)).ToArray();
+        var result = ImageCompressor.Compress(png, new ImageCompressionOptions { TargetSizeKilobytes = 40, MinWidth = 10 });
+        Assert.True(result.WasCompressed);
+        Assert.True(result.Content.Length <= 40 * 1024);
+    }
 }
