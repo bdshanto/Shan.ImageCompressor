@@ -1,0 +1,115 @@
+<Window x:Class="Shan.ImageCompressor.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Shan.ImageCompressor — Desktop Samples"
+        Width="1400" Height="900" MinWidth="1000" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13"
+        Background="{StaticResource PageBackground}"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+  <Window.InputBindings>
+    <KeyBinding Key="F5" Command="{x:Static NavigationCommands.Refresh}" />
+    <KeyBinding Key="Escape" Command="{x:Static ApplicationCommands.Stop}" />
+    <KeyBinding Key="O" Modifiers="Ctrl" Command="{x:Static ApplicationCommands.Open}" />
+  </Window.InputBindings>
+  <Window.CommandBindings>
+    <CommandBinding Command="{x:Static NavigationCommands.Refresh}" Executed="OnRunCommand" />
+    <CommandBinding Command="{x:Static ApplicationCommands.Stop}" Executed="OnCancelCommand" />
+    <CommandBinding Command="{x:Static ApplicationCommands.Open}" Executed="OnOpenCommand" />
+  </Window.CommandBindings>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="270" />
+      <ColumnDefinition />
+    </Grid.ColumnDefinitions>
+
+    <!-- Sidebar: the examples, grouped by category -->
+    <DockPanel Background="{StaticResource Sidebar}">
+      <StackPanel DockPanel.Dock="Top" Margin="18,20,18,12">
+        <TextBlock Text="Shan.ImageCompressor" Foreground="White" FontSize="18" FontWeight="Bold" />
+        <TextBlock x:Name="VersionText" Foreground="#8A93A8" Margin="0,2,0,0" />
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Bottom" Margin="18,10,18,16" Foreground="#8A93A8" TextWrapping="Wrap" FontSize="11.5"
+                 Text="F5 run · Esc cancel · Ctrl+O open · drop an image anywhere" />
+      <ListBox x:Name="ExampleList" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource NavItem}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnExampleChanged">
+        <ListBox.GroupStyle>
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Name}" Foreground="#7D869C" FontSize="11" FontWeight="Bold" Margin="18,14,0,4" />
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </ListBox.GroupStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <DockPanel Grid.Column="1">
+      <!-- Input bar -->
+      <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1" Padding="20,12">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="380" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="Input" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <ComboBox x:Name="InputCombo" Grid.Column="1" SelectionChanged="OnInputChanged" VerticalContentAlignment="Center" Padding="6,4" />
+          <Button Grid.Column="2" Content="Open file…" Margin="8,0,0,0" Padding="12,4" Click="OnOpenFile" />
+          <TextBlock x:Name="InputInfo" Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="DimGray" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Border>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18">
+        <StackPanel MaxWidth="1500">
+          <TextBlock x:Name="ExampleTitle" FontSize="24" FontWeight="SemiBold" />
+          <TextBlock x:Name="ExampleDescription" TextWrapping="Wrap" Margin="0,6,0,14" FontSize="13.5" Foreground="#374151" LineHeight="20" />
+
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="340" />
+              <ColumnDefinition Width="16" />
+              <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Options" FontSize="15" FontWeight="SemiBold" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                  <Button x:Name="RunButton" Content="Run  (F5)" Style="{StaticResource PrimaryButton}" Click="OnRun" />
+                  <ProgressBar x:Name="Progress" Height="4" Margin="0,10,0,0" Visibility="Collapsed" Maximum="1" />
+                  <TextBlock x:Name="StatusText" Margin="0,6,0,0" Foreground="DimGray" TextWrapping="Wrap" />
+                </StackPanel>
+                <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto">
+                  <ContentControl x:Name="OptionsHost" Margin="0,0,6,0" />
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Background="#1E1E2E" BorderBrush="#1E1E2E">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Button DockPanel.Dock="Right" Content="Copy" Padding="12,3" Click="OnCopyCode" />
+                  <TextBlock Text="C# for these options" Foreground="#CDD6F4" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBox x:Name="CodeBox" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
+                         Background="Transparent" Foreground="#CDD6F4" BorderThickness="0" TextWrapping="NoWrap" CaretBrush="#CDD6F4"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="560" />
+              </DockPanel>
+            </Border>
+          </Grid>
+
+          <ContentControl x:Name="ResultHost" Margin="0,18,0,24" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>
