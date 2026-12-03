@@ -212,4 +212,163 @@ public class EditingTests
             ImageCompressor.Compress(png, new ImageCompressionOptions { Crop = new CropRegion(50, 0, 10, 10) }));
         Assert.Equal(nameof(ImageCompressionOptions.Crop), ex.ParamName);
     }
+
+    // ---- Paint-style resize: by pixels (ResizeWidthPixels / ResizeHeightPixels) or by percent (ResizeWidthPercent / ResizeHeightPercent) ----
+
+    private static (int Width, int Height) SizeAfter(ImageCompressionOptions options, int width = 200, int height = 100, bool transparent = false)
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(width, height, transparent)).ToArray();
+        options.TargetSizeBytes = long.MaxValue / 2; // size alone would not touch it: only the resize changes it
+        options.Output = OutputFormat.Png;
+        var image = DecodePng(ImageCompressor.Compress(png, options));
+        return (image.Width, image.Height);
+    }
+
+    [Theory]
+    [InlineData(100, 0, true, 100, 50)]   // width only: height follows
+    [InlineData(0, 25, true, 50, 25)]     // height only: width follows
+    [InlineData(400, 0, true, 400, 200)]  // enlarges
+    [InlineData(100, 100, true, 100, 50)] // both: fits inside them
+    [InlineData(600, 150, true, 300, 150)]
+    [InlineData(100, 0, false, 100, 100)] // aspect ratio off: only the width changes
+    [InlineData(0, 300, false, 200, 300)]
+    [InlineData(50, 300, false, 50, 300)] // stretched to exactly what was asked
+    public void Resize_By_Pixels_Works_Like_Paint(int widthPixels, int heightPixels, bool keepAspect, int expectedWidth, int expectedHeight)
+    {
+        var size = SizeAfter(new ImageCompressionOptions { ResizeWidthPixels = widthPixels, ResizeHeightPixels = heightPixels, MaintainAspectRatio = keepAspect });
+        Assert.Equal((expectedWidth, expectedHeight), size);
+    }
+
+    [Theory]
+    [InlineData(50, 0, true, 100, 50)]     // width percent only: height gets the same percent
+    [InlineData(0, 25, true, 50, 25)]      // height percent only: width follows
+    [InlineData(250, 0, true, 500, 250)]   // enlarges
+    [InlineData(50, 80, true, 100, 50)]    // both: the smaller wins
+    [InlineData(50, 0, false, 100, 100)]   // aspect ratio off: only the width changes
+    [InlineData(0, 300, false, 200, 300)]
+    [InlineData(50, 300, false, 100, 300)] // each side its own percent
+    [InlineData(33.3, 0, true, 67, 33)]
+    [InlineData(0.1, 0, true, 1, 1)]       // never below one pixel
+    public void Resize_By_Percent_Works_Like_Paint(double widthPercent, double heightPercent, bool keepAspect, int expectedWidth, int expectedHeight)
+    {
+        var size = SizeAfter(new ImageCompressionOptions { ResizeWidthPercent = widthPercent, ResizeHeightPercent = heightPercent, MaintainAspectRatio = keepAspect });
+        Assert.Equal((expectedWidth, expectedHeight), size);
+    }
+
+    [Fact]
+    public void Resize_Keeps_Transparency_And_Comes_After_Rotation()
+    {
+        var size = SizeAfter(new ImageCompressionOptions { Rotate = Rotation.Rotate90, ResizeWidthPixels = 50 }, transparent: true);
+        Assert.Equal((50, 100), size); // rotated to 100 x 200, then 50 wide
+    }
+
+    [Fact]
+    public void MaxWidth_Still_Caps_An_Enlargement()
+    {
+        Assert.Equal((300, 150), SizeAfter(new ImageCompressionOptions { ResizeWidthPercent = 400, MaxWidth = 300 }));
+    }
+
+    [Fact]
+    public void Enlarging_With_Box_Keeps_Hard_Pixel_Edges()
+    {
+        var source = RgbaImage.Create(2, 1);
+        source.Pixels[0] = 255; source.Pixels[3] = 255;       // red
+        source.Pixels[6] = 255; source.Pixels[7] = 255;       // blue
+        var result = Resizer.Resize(source, 4, 2);
+        Assert.Equal((4, 2), (result.Width, result.Height));
+        Assert.Equal([255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255], result.Pixels.Take(16).Select(b => (int)b));
+    }
+
+    [Theory]
+    [InlineData(200, 0)]   // 200 px = the current width
+    [InlineData(0, 100)]   // 100 % = the current size
+    public void A_Same_Size_Resize_Returns_A_Small_File_Unchanged(int widthPixels, double widthPercent)
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(200, 100)).ToArray();
+        var result = ImageCompressor.Compress(png, new ImageCompressionOptions { TargetSizeBytes = png.Length, ResizeWidthPixels = widthPixels, ResizeWidthPercent = widthPercent });
+        Assert.False(result.WasCompressed);
+        Assert.Equal(png, Bytes(result));
+    }
+
+    [Theory]
+    [InlineData(500, 0)]
+    [InlineData(0, 50)]
+    public void Compression_Never_Shrinks_Below_An_Explicit_Resize(int widthPixels, double widthPercent)
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(600, 400)).ToArray();
+        var result = ImageCompressor.Compress(png, new ImageCompressionOptions
+        {
+            TargetSizeBytes = 1_000, MinWidth = 10, ResizeWidthPixels = widthPixels, ResizeWidthPercent = widthPercent,
+        });
+        Assert.Equal("image/jpeg", result.ContentType);
+        var image = JpegDecoder.Decode(Bytes(result), 10_000_000, out _);
+        Assert.Equal(widthPixels > 0 ? (500, 333) : (300, 200), (image.Width, image.Height));
+    }
+
+    [Theory]
+    [InlineData(10_000, 0, nameof(ImageCompressionOptions.ResizeWidthPixels))]
+    [InlineData(0, 1000, nameof(ImageCompressionOptions.ResizeWidthPercent))]
+    public void An_Enlargement_Past_MaxPixels_Is_An_Argument_Error(int widthPixels, double widthPercent, string option)
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(100, 100)).ToArray();
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => ImageCompressor.Compress(png,
+            new ImageCompressionOptions { ResizeWidthPixels = widthPixels, ResizeWidthPercent = widthPercent, MaxPixels = 500_000 }));
+        Assert.Equal(option, ex.ParamName);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0, 0, nameof(ImageCompressionOptions.ResizeWidthPixels))]
+    [InlineData(0, -1, 0, 0, nameof(ImageCompressionOptions.ResizeHeightPixels))]
+    [InlineData(0, 0, -5, 0, nameof(ImageCompressionOptions.ResizeWidthPercent))]
+    [InlineData(0, 0, double.NaN, 0, nameof(ImageCompressionOptions.ResizeWidthPercent))]
+    [InlineData(0, 0, 0, -5, nameof(ImageCompressionOptions.ResizeHeightPercent))]
+    [InlineData(100, 0, 50, 0, nameof(ImageCompressionOptions.ResizeWidthPercent))]  // pixels and percent together
+    [InlineData(0, 100, 0, 50, nameof(ImageCompressionOptions.ResizeHeightPercent))]
+    public void Unusable_Resize_Options_Are_Rejected_Up_Front(int widthPixels, int heightPixels, double widthPercent, double heightPercent, string option)
+    {
+        var options = new ImageCompressionOptions
+        {
+            ResizeWidthPixels = widthPixels, ResizeHeightPixels = heightPixels, ResizeWidthPercent = widthPercent, ResizeHeightPercent = heightPercent,
+        };
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => ImageCompressor.Compress(new byte[16], options));
+        Assert.Equal(option, ex.ParamName);
+    }
+
+    // ---- TargetSizeKilobytes ----
+
+    [Fact]
+    public void TargetSizeKilobytes_Is_TargetSizeBytes_In_Kilobytes()
+    {
+        var options = new ImageCompressionOptions();
+        Assert.Equal(768, options.TargetSizeKilobytes);
+
+        options.TargetSizeKilobytes = 500;
+        Assert.Equal(500 * 1024, options.TargetSizeBytes);
+
+        options.TargetSizeKilobytes = 1.5;
+        Assert.Equal(1536, options.TargetSizeBytes);
+
+        options.TargetSizeBytes = 2048; // the last one set wins
+        Assert.Equal(2, options.TargetSizeKilobytes);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void An_Unusable_TargetSizeKilobytes_Is_Rejected(double kilobytes)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new ImageCompressionOptions { TargetSizeKilobytes = kilobytes });
+        Assert.Equal(nameof(ImageCompressionOptions.TargetSizeKilobytes), ex.ParamName);
+    }
+
+    [Fact]
+    public void TargetSizeKilobytes_Drives_Compression()
+    {
+        var png = PngEncoder.Encode(TestImages.Noisy(600, 400)).ToArray();
+        var result = ImageCompressor.Compress(png, new ImageCompressionOptions { TargetSizeKilobytes = 40, MinWidth = 10 });
+        Assert.True(result.WasCompressed);
+        Assert.True(result.Content.Length <= 40 * 1024);
+    }
 }

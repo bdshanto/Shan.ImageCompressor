@@ -41,7 +41,7 @@ public static class ImageCompressor
     public static ImageFormat DetectFormat(ReadOnlySpan<byte> content) => ImageFormatDetector.Detect(content);
 
     /// <summary>
-    /// Compresses an image only when it is bigger than <see cref="ImageCompressionOptions.TargetSizeBytes"/>; a small image is returned as-is.
+    /// Compresses an image only when it is bigger than <see cref="ImageCompressionOptions.TargetSizeKilobytes"/>; a small image is returned as-is.
     /// Opaque images become JPEG (quality stepped down, then dimensions); images with real transparency stay PNG (dimensions only),
     /// since JPEG would drop the alpha channel. EXIF orientation is applied and all metadata (EXIF/GPS/XMP/IPTC) is dropped.
     /// The input stream is read from its current position (position 0 when seekable) and not disposed.
@@ -130,6 +130,48 @@ public static class ImageCompressor
         return image;
     }
 
+    /// <summary>
+    /// The size a Paint-style resize asks for (in pixels or in percent, see <see cref="ImageCompressionOptions.ResizeWidthPixels"/>);
+    /// the image's own size when none is set.
+    /// </summary>
+    private static (int Width, int Height) ResizeTo(int width, int height, ImageCompressionOptions options, ref bool edited)
+    {
+        if (!options.HasResize) return (width, height);
+
+        // Both ways come down to a scale factor per side; null = that side was not given.
+        double? byWidth, byHeight;
+        if (options.HasPixelResize)
+        {
+            byWidth = options.ResizeWidthPixels > 0 ? (double)options.ResizeWidthPixels / width : null;
+            byHeight = options.ResizeHeightPixels > 0 ? (double)options.ResizeHeightPixels / height : null;
+        }
+        else
+        {
+            byWidth = options.ResizeWidthPercent > 0 ? options.ResizeWidthPercent / 100 : null;
+            byHeight = options.ResizeHeightPercent > 0 ? options.ResizeHeightPercent / 100 : null;
+        }
+
+        if (options.MaintainAspectRatio)
+        {
+            // One side given: the other follows. Both given: the smaller wins, so the image fits inside both.
+            var scale = Math.Min(byWidth ?? double.MaxValue, byHeight ?? double.MaxValue);
+            byWidth = byHeight = scale;
+        }
+
+        static int Scale(int size, double? factor) => factor is { } f ? (int)Math.Max(1, Math.Min(int.MaxValue, Math.Round(size * f))) : size;
+        var (w, h) = (Scale(width, byWidth), Scale(height, byHeight));
+
+        if ((long)w * h > options.MaxPixels)
+            throw new ArgumentOutOfRangeException(ResizeOption(options), $"Resizing to {w} x {h} would exceed MaxPixels ({options.MaxPixels}).");
+        if (w != width || h != height) edited = true;
+        return (w, h);
+    }
+
+    /// <summary>The name of the resize option in use, for an error message.</summary>
+    private static string ResizeOption(ImageCompressionOptions options) => options.HasPixelResize
+        ? options.ResizeWidthPixels > 0 ? nameof(options.ResizeWidthPixels) : nameof(options.ResizeHeightPixels)
+        : options.ResizeWidthPercent > 0 ? nameof(options.ResizeWidthPercent) : nameof(options.ResizeHeightPercent);
+
     /// <summary>The size to start from: the image itself, or scaled down (never up) to fit inside MaxWidth × MaxHeight.</summary>
     private static (int Width, int Height) FitBox(int width, int height, ImageCompressionOptions options, ref bool edited)
     {
@@ -148,23 +190,28 @@ public static class ImageCompressor
         var edited = false;
         var frames = new List<GifFrame>();
         foreach (var f in animation.Frames) frames.Add(new GifFrame(ApplyEdits(f.Image, options, ref edited), f.DelayCentiseconds));
-        var (width, height) = FitBox(frames[0].Image.Width, frames[0].Image.Height, options, ref edited);
+        var (width, height) = ResizeTo(frames[0].Image.Width, frames[0].Image.Height, options, ref edited);
+        if (options.HasResize && (long)width * height * frames.Count > options.MaxPixels)
+            throw new ArgumentOutOfRangeException(ResizeOption(options),
+                $"Resizing every frame to {width} x {height} would exceed MaxPixels ({options.MaxPixels}).");
+        (width, height) = FitBox(width, height, options, ref edited);
         if (untouched != null && !edited)
             return new CompressedImage(new MemoryStream(untouched), "image/gif", ".gif", false);
 
         var lastRung = Math.Min(GifPalettes.Length - 1, Math.Max(0, (options.InitialQuality - options.MinQuality + 9) / 10));
         var rung = 0;
         var originalWidth = frames[0].Image.Width;
+        var fixedSize = options.HasResize; // an explicit resize is kept: only the palette is stepped down
 
         for (var pass = 1; ; pass++)
         {
             ct.ThrowIfCancellationRequested();
-            var current = width >= originalWidth && height >= frames[0].Image.Height
+            var current = width == originalWidth && height == frames[0].Image.Height
                 ? frames
-                : frames.Select(f => new GifFrame(Resizer.Shrink(f.Image, width, height, options.Filter), f.DelayCentiseconds)).ToList();
+                : frames.Select(f => new GifFrame(Resizer.Resize(f.Image, width, height, options.Filter), f.DelayCentiseconds)).ToList();
             var output = GifEncoder.Encode(current, animation.Loop, GifPalettes[rung]);
 
-            var smallest = rung >= lastRung && width <= options.MinWidth;
+            var smallest = rung >= lastRung && (fixedSize || width <= options.MinWidth);
             if (output.Length <= options.TargetSizeBytes || smallest || pass >= options.MaxPasses)
                 return new CompressedImage(output, "image/gif", ".gif", true);
 
@@ -253,9 +300,11 @@ public static class ImageCompressor
         var quality = options.InitialQuality;
         var width = original.Width;
         var height = original.Height;
+        (width, height) = ResizeTo(width, height, options, ref edited);
         (width, height) = FitBox(width, height, options, ref edited);
         if (untouched != null && !edited)
             return new CompressedImage(new MemoryStream(untouched), ImageFormatDetector.ContentType(format), ImageFormatDetector.Extension(format), false);
+        var fixedSize = options.HasResize; // an explicit resize is kept: only JPEG quality is stepped down
         if (!keepAlpha && Math.Max(width, height) > JpegEncoder.MaxDimension)
         {
             var fit = (double)JpegEncoder.MaxDimension / Math.Max(width, height);
@@ -273,7 +322,7 @@ public static class ImageCompressor
             // A quality-only pass keeps the dimensions, so the previous resize (and its scans and colour planes) is reused instead of redone.
             if (current == null || width != currentWidth || height != currentHeight)
             {
-                current = Resizer.Shrink(original, width, height, options.Filter);
+                current = Resizer.Resize(original, width, height, options.Filter);
                 (currentWidth, currentHeight) = (width, height);
                 planes = null;
                 if (keepAlpha) currentAlpha = current.HasTransparency();
@@ -286,7 +335,8 @@ public static class ImageCompressor
                 output = JpegEncoder.Encode(planes, quality, metadata);
             }
 
-            var smallest = keepAlpha ? width <= options.MinWidth : quality <= options.MinQuality && width <= options.MinWidth;
+            var atMinSize = fixedSize || width <= options.MinWidth;
+            var smallest = keepAlpha ? atMinSize : quality <= options.MinQuality && atMinSize;
             if (output.Length <= options.TargetSizeBytes || smallest || pass >= options.MaxPasses)
             {
                 return keepAlpha

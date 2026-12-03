@@ -20,7 +20,7 @@ Typical uses: shrink photo uploads before saving them to disk, a database or blo
 
 | | |
 |---|---|
-| **Compress to a target size** | `TargetSizeBytes = 500 * 1024` and it finds the quality and dimensions that fit |
+| **Compress to a target size** | `TargetSizeKilobytes = 500` and it finds the quality and dimensions that fit |
 | **9 formats** | JPEG, PNG, GIF (animated), WebP, BMP, TIFF, TGA, PNM, QOI |
 | **0 dependencies** | No native libraries, no `libgdiplus`, no licence key |
 | **.NET 5 to .NET 11** | A build per runtime, on Windows, Linux, macOS, Docker |
@@ -37,7 +37,7 @@ Typical uses: shrink photo uploads before saving them to disk, a database or blo
 | Native binaries to deploy | **none** | GDI+ | none | yes | yes |
 | Package dependencies | **0** | 0 | 0 | native assets | native assets |
 | Licence for commercial use | **MIT** | MIT | Split Licence (paid above a revenue threshold) | MIT | Apache-2.0 |
-| Compress to a file-size target you choose | **yes, one option: `TargetSizeBytes`** | you write the loop | you write the loop | you write the loop | you write the loop |
+| Compress to a file-size target you choose | **yes, one option: `TargetSizeKilobytes`** | you write the loop | you write the loop | you write the loop | you write the loop |
 | Animated GIF stays animated | yes | no | yes | no | yes |
 
 Those libraries are far broader (drawing, text, filters, more formats to write); this one is deliberately small and does one job: make images fit a size. Check each project's current licence and platform notes before you decide.
@@ -58,7 +58,7 @@ Those libraries are far broader (drawing, text, filters, more formats to write);
 - Applies EXIF orientation, and drops all metadata (EXIF/GPS/XMP/IPTC) — a decoded-and-re-encoded image carries none
 - **Animated GIFs stay animated**: every frame, its timing and the loop count are kept, and the palette and pixels are reduced until the file fits
 - **WebP** input, lossy and lossless (including transparency), decoded bit-for-bit like libwebp
-- Resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
+- Resize like Paint, by pixels (`ResizeWidthPixels`/`ResizeHeightPixels`) or by percent (`ResizeWidthPercent`/`ResizeHeightPercent`), with `MaintainAspectRatio`, resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
 - Images already within the target size are returned untouched (unless you asked for an edit that changes the pixels)
 - Refuses oversized images (`MaxPixels`) before allocating pixel memory, so a small file can't expand into gigabytes
 
@@ -66,7 +66,7 @@ Those libraries are far broader (drawing, text, filters, more formats to write);
 using Shan.ImageCompressor;
 
 await using var file = File.OpenRead("photo.jpg");
-var result = await ImageCompressor.CompressAsync(file, new ImageCompressionOptions { TargetSizeBytes = 500 * 1024 });
+var result = await ImageCompressor.CompressAsync(file, new ImageCompressionOptions { TargetSizeKilobytes = 500 });
 
 await using var output = File.Create("photo" + result.Extension);
 await result.Content.CopyToAsync(output);
@@ -109,22 +109,46 @@ Your numbers will differ with the picture: noisy, detailed photos shrink less th
 
 A runnable tour of every feature lives in [`samples/Shan.ImageCompressor.Examples`](samples/Shan.ImageCompressor.Examples/Program.cs):
 
+Each feature is its own small sample in [`Samples/`](samples/Shan.ImageCompressor.Examples/Samples), so you can read and run just the one you need:
+
 ```
-dotnet run --project samples/Shan.ImageCompressor.Examples            # builds a test picture in memory
-dotnet run --project samples/Shan.ImageCompressor.Examples photo.jpg  # or use your own (shows metadata and colour too)
+dotnet run --project samples/Shan.ImageCompressor.Examples                       # run every sample on a built-in test picture
+dotnet run --project samples/Shan.ImageCompressor.Examples -- resize             # run one sample by name
+dotnet run --project samples/Shan.ImageCompressor.Examples -- resize photo.jpg   # ... on your own image
+dotnet run --project samples/Shan.ImageCompressor.Examples -- list               # show the names
 ```
 
-It covers compression, resizing, editing (box, crop, rotate, mirror, filters), output formats, metadata and colour, an animated GIF, a WebP, detection, async and cancellation, and error handling. The animated GIF and the WebP it uses are small samples built into the project, so nothing needs to be on disk.
+| Name | Shows | File |
+|---|---|---|
+| `basic` | Compress to a file size | `BasicCompression.cs` |
+| `target-size` | `TargetSizeKilobytes` (and `TargetSizeBytes`) | `TargetSize.cs` |
+| `auto-shrink` | How quality and dimensions step down to fit | `AutoShrink.cs` |
+| `output-format` | Auto, JPEG or PNG output | `OutputFormatChoice.cs` |
+| `resize` | Resize by pixels, like Paint (`ResizeWidthPixels`/`ResizeHeightPixels`) | `PixelResize.cs` |
+| `resize-percent` | Resize by percent, like Paint (`ResizeWidthPercent`/`ResizeHeightPercent`) | `PercentageResize.cs` |
+| `fit-box` | `MaxWidth`/`MaxHeight` | `FitBox.cs` |
+| `crop` | `Crop` | `Crop.cs` |
+| `rotate-flip` | `Rotate`, `FlipHorizontal`, `FlipVertical` | `RotateFlip.cs` |
+| `filters` | The four resize filters, saved side by side | `Filters.cs` |
+| `animated-gif` | Animated GIF stays animated | `AnimatedGif.cs` |
+| `webp` | WebP input | `WebP.cs` |
+| `metadata` | `KeepMetadata`, `ConvertToSrgb` (pass your own photo) | `Metadata.cs` |
+| `detect` | `DetectFormat`, `DetectFormatAsync` | `Detection.cs` |
+| `async` | Streams, cancellation, `MaxDegreeOfParallelism` | `AsyncStreams.cs` |
+| `errors` | The exceptions and what they carry | `Errors.cs` |
+| `fallback` | Keep the original when a format is not supported | `Fallback.cs` |
+
+The animated GIF and the WebP are small samples built into the project, so nothing needs to be on disk. Output files go to a `Shan.ImageCompressor.Examples` folder in your temp directory.
 
 ### Resizing to fit a size
 
-By default the library shrinks an image only as far as it needs to for the file to fit `TargetSizeBytes`, and you steer how:
+By default the library shrinks an image only as far as it needs to for the file to fit `TargetSizeKilobytes`, and you steer how:
 
 ```csharp
 // Fit in 150 KB, but never go below 1000 px wide, and shrink gently (5 % per step) so detail is lost slowly.
 var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
 {
-    TargetSizeBytes = 150 * 1024,
+    TargetSizeKilobytes = 150,
     MinWidth = 1000,      // the width lands exactly on this, never under it
     ShrinkFactor = 0.95,  // each step multiplies both dimensions by this
     MinQuality = 75,      // JPEG quality stops stepping down here; after that, only pixels are removed
@@ -149,7 +173,7 @@ var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
 });
 ```
 
-Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizontal`/`FlipVertical`, then the `MaxWidth`/`MaxHeight` box, then the size-driven passes above. A crop that reaches past the edge is clipped; one that starts outside the image throws `ArgumentOutOfRangeException`.
+Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizontal`/`FlipVertical`, then the Paint-style resize below, then the `MaxWidth`/`MaxHeight` box, then the size-driven passes above. A crop that reaches past the edge is clipped; one that starts outside the image throws `ArgumentOutOfRangeException`.
 
 | `ResizeFilter` | Character |
 |---|---|
@@ -160,12 +184,82 @@ Order of events: EXIF orientation, then `Crop`, then `Rotate`, then `FlipHorizon
 
 All filters weight colour by alpha, so transparent pixels never bleed into edges, and give identical output on one core or many.
 
+### Setting the target size
+
+Give the size in kilobytes; no arithmetic needed. 1 KB = 1024 bytes.
+
+```csharp
+new ImageCompressionOptions { TargetSizeKilobytes = 500 };   // 500 KB or less
+new ImageCompressionOptions { TargetSizeKilobytes = 1536 };  // 1.5 MB (1.5 x 1024 KB)
+new ImageCompressionOptions { TargetSizeKilobytes = 2.5 };   // decimals are fine
+```
+
+The default is 768 KB. If you already have a byte count (for example from a config value), `TargetSizeBytes` is the same setting in bytes; set either one, and the last one set wins.
+
+### Resizing like Paint: by pixels or by percent
+
+Works like the Resize dialog in Windows Paint, which has two ways to give the new size. Each has a horizontal (width) and a vertical (height) value, and `MaintainAspectRatio` (default true) works the same way for both. Unlike `MaxWidth`/`MaxHeight` it **can enlarge**.
+
+| Paint | By pixels | By percent |
+|---|---|---|
+| Horizontal | `ResizeWidthPixels` | `ResizeWidthPercent` |
+| Vertical | `ResizeHeightPixels` | `ResizeHeightPercent` |
+| Maintain aspect ratio | `MaintainAspectRatio` | `MaintainAspectRatio` |
+
+**By pixels**
+
+```csharp
+new ImageCompressionOptions { ResizeWidthPixels = 800 };                           // 800 px wide, height follows
+new ImageCompressionOptions { ResizeHeightPixels = 600 };                          // 600 px tall, width follows
+new ImageCompressionOptions { ResizeWidthPixels = 800, ResizeHeightPixels = 600 }; // fit inside 800 x 600
+new ImageCompressionOptions { ResizeWidthPixels = 800, ResizeHeightPixels = 600,
+                              MaintainAspectRatio = false };                       // exactly 800 x 600, stretched if need be
+```
+
+**By percent** (100 = unchanged, 50 = half, 200 = double)
+
+```csharp
+new ImageCompressionOptions { ResizeWidthPercent = 50 };                           // half size: the height gets 50 % too
+new ImageCompressionOptions { ResizeWidthPercent = 200 };                          // double size
+new ImageCompressionOptions { ResizeWidthPercent = 50, ResizeHeightPercent = 75,
+                              MaintainAspectRatio = false };                       // 50 % wide, 75 % tall
+```
+
+A complete example: resize a photo to 1024 x 768 pixels and save it.
+
+```csharp
+using Shan.ImageCompressor;
+
+var bytes = File.ReadAllBytes("photo.jpg");                 // say it is 4000 x 3000
+
+var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
+{
+    ResizeWidthPixels = 1024,                                 // Paint: Pixels, Horizontal
+    ResizeHeightPixels = 768,                                 // Paint: Pixels, Vertical
+    MaintainAspectRatio = false,                              // Paint's checkbox; true would fit inside 1024 x 768
+    TargetSizeKilobytes = 300,                                // optional: also keep the file at or under 300 KB
+});
+
+using var output = File.Create("photo-1024x768" + result.Extension);
+result.Content.CopyTo(output);                               // a 1024 x 768 JPEG
+result.Content.Dispose();
+```
+
+The same with percent: `ResizeWidthPercent = 25` turns the 4000 x 3000 photo into 1000 x 750.
+
+Rules, the same as Paint's:
+- With `MaintainAspectRatio = true`, give one side and the other follows. Give both and the image fits inside both (by percent, the smaller one is used).
+- With `MaintainAspectRatio = false`, each side gets its own value, and a side you leave at 0 stays as it is.
+- Use pixels or percent, not both: mixing them throws `ArgumentOutOfRangeException`.
+
+Once you ask for a size, the size-driven passes only lower JPEG quality (or the GIF palette) and never shrink below it, so raise `TargetSizeKilobytes` if you care more about the exact size than the file size. An enlargement past `MaxPixels` throws `ArgumentOutOfRangeException`. `Filter = ResizeFilter.Box` (the default) keeps hard pixel edges when enlarging; `Triangle`, `CatmullRom` and `Lanczos3` smooth them.
+
 ### Animated GIF
 
 An animated GIF that needs compressing stays an animated GIF. Every frame is composed the way a viewer shows it (disposal methods and transparency respected), then re-encoded with one shared palette, and each frame stores only the rectangle that changed. Delays and the loop count are kept.
 
 ```csharp
-var result = ImageCompressor.Compress(gifBytes, new ImageCompressionOptions { TargetSizeBytes = 300 * 1024 });
+var result = ImageCompressor.Compress(gifBytes, new ImageCompressionOptions { TargetSizeKilobytes = 300 });
 // result.ContentType == "image/gif", result.Extension == ".gif"
 ```
 
@@ -240,7 +334,7 @@ app.MapPost("/upload", async (IFormFile file, CancellationToken ct) =>
 {
     await using var input = file.OpenReadStream();
     var result = await ImageCompressor.CompressAsync(input,
-        new ImageCompressionOptions { TargetSizeBytes = 500 * 1024, MaxWidth = 1920, MaxHeight = 1080 }, ct);
+        new ImageCompressionOptions { TargetSizeKilobytes = 500, MaxWidth = 1920, MaxHeight = 1080 }, ct);
 
     var path = Path.Combine("uploads", Guid.NewGuid() + result.Extension);
     await using var output = File.Create(path);
@@ -252,7 +346,7 @@ app.MapPost("/upload", async (IFormFile file, CancellationToken ct) =>
 ## FAQ
 
 **How do I compress an image in C#?**
-Install the package and call `ImageCompressor.Compress(bytes, new ImageCompressionOptions { TargetSizeBytes = 300 * 1024 })`, or the `CompressAsync` version for streams.
+Install the package and call `ImageCompressor.Compress(bytes, new ImageCompressionOptions { TargetSizeKilobytes = 300 })`, or the `CompressAsync` version for streams.
 
 **How do I reduce image file size in .NET without ImageSharp, SkiaSharp or System.Drawing?**
 Use this library: it carries its own JPEG, PNG, GIF and WebP codecs, so there is nothing else to install and no native library to deploy.
