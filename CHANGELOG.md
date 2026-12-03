@@ -2,6 +2,18 @@
 
 All notable changes are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows SemVer.
 
+## [2.1.0] - 2026-12-03
+
+### Added
+
+- Paint-style resizing: `ResizeWidth`, `ResizeHeight`, `ResizePercentage` and `MaintainAspectRatio` (default true) on `ImageCompressionOptions`. Give one side and the other follows, give both to fit inside them, or turn `MaintainAspectRatio` off to stretch to exactly the size asked. Unlike `MaxWidth`/`MaxHeight` it can enlarge. Applied after crop/rotate/flip and before the `MaxWidth`/`MaxHeight` box, to stills and to every frame of an animated GIF.
+- `TargetSizeKilobytes`: the target size in kilobytes (1 KB = 1024 bytes, decimals allowed), so `TargetSizeKilobytes = 500` replaces `TargetSizeBytes = 500 * 1024`. It is the same setting as `TargetSizeBytes`, which stays for compatibility; the README now uses kilobytes throughout.
+- `ResizeFilter` now also applies when enlarging: `Box` keeps hard pixel edges, the others smooth them.
+
+### Changed
+
+- When an explicit resize is asked for, the size-driven passes only step quality (or the GIF palette) down and never shrink the image below the requested size. Without one, behaviour is unchanged.
+
 ## [2.0.6] - 2026-12-02
 
 ### Fixed
