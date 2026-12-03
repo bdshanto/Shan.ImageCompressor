@@ -12,7 +12,7 @@ internal static class AnimatedGif
 
         Out.Show("1-byte target: fewer colours, then smaller", ImageCompressor.Compress(gif, new ImageCompressionOptions { TargetSizeBytes = 1, MinWidth = 20 }));
         Out.Show("keep 256 colours, resize instead", ImageCompressor.Compress(gif, new ImageCompressionOptions { TargetSizeBytes = 1, MinWidth = 20, MinQuality = 90 }));
-        Out.Show("ResizeWidth = 80 (every frame, enlarged)", ImageCompressor.Compress(gif, new ImageCompressionOptions { ResizeWidth = 80 }));
+        Out.Show("ResizeWidthPixels = 80 (every frame)", ImageCompressor.Compress(gif, new ImageCompressionOptions { ResizeWidthPixels = 80 }));
         Out.Show("Output = Png: the first frame only", ImageCompressor.Compress(gif, new ImageCompressionOptions { TargetSizeBytes = 1, Output = OutputFormat.Png }));
         return Task.CompletedTask;
     }

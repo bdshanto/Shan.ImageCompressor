@@ -6,7 +6,7 @@ All notable changes are documented here. Format follows [Keep a Changelog](https
 
 ### Added
 
-- Paint-style resizing: `ResizeWidth`, `ResizeHeight`, `ResizePercentage` and `MaintainAspectRatio` (default true) on `ImageCompressionOptions`. Give one side and the other follows, give both to fit inside them, or turn `MaintainAspectRatio` off to stretch to exactly the size asked. Unlike `MaxWidth`/`MaxHeight` it can enlarge. Applied after crop/rotate/flip and before the `MaxWidth`/`MaxHeight` box, to stills and to every frame of an animated GIF.
+- Paint-style resizing, in both of Paint's modes: by pixels (`ResizeWidthPixels`, `ResizeHeightPixels`) or by percent (`ResizeWidthPercent`, `ResizeHeightPercent`), with `MaintainAspectRatio` (default true) for both. Give one side and the other follows, give both to fit inside them, or turn `MaintainAspectRatio` off to give each side its own value. Pixels and percent cannot be mixed. Unlike `MaxWidth`/`MaxHeight` it can enlarge. Applied after crop/rotate/flip and before the `MaxWidth`/`MaxHeight` box, to stills and to every frame of an animated GIF.
 - `TargetSizeKilobytes`: the target size in kilobytes (1 KB = 1024 bytes, decimals allowed), so `TargetSizeKilobytes = 500` replaces `TargetSizeBytes = 500 * 1024`. It is the same setting as `TargetSizeBytes`, which stays for compatibility; the README now uses kilobytes throughout.
 - `ResizeFilter` now also applies when enlarging: `Box` keeps hard pixel edges, the others smooth them.
 

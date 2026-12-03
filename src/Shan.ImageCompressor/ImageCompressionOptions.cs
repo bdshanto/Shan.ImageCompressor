@@ -60,27 +60,36 @@ public sealed class ImageCompressionOptions
     /// <summary>Fit the image inside this height, keeping its proportions; 0 (default) = no limit. Works together with <see cref="MaxWidth"/>.</summary>
     public int MaxHeight { get; set; }
 
+    // Paint-style resize. Like Paint's Resize dialog there are two ways to give the size: in pixels or in percent, each with a
+    // horizontal (width) and a vertical (height) value, and MaintainAspectRatio for both. Use one way or the other, not both.
+
     /// <summary>
-    /// Resize to this width in pixels, like Paint's Resize dialog; 0 (default) = not set. Can enlarge as well as shrink. With
-    /// <see cref="MaintainAspectRatio"/> the height follows (or, when <see cref="ResizeHeight"/> is also set, the image fits inside
-    /// both); without it, only the width changes unless <see cref="ResizeHeight"/> is set too. Applied after <see cref="Crop"/>,
-    /// <see cref="Rotate"/> and the flips, and before <see cref="MaxWidth"/>/<see cref="MaxHeight"/>. When a resize is asked for,
-    /// the size-driven passes lower only the JPEG quality and never shrink the image below it.
+    /// Resize to this width, in pixels (Paint: "Pixels", "Horizontal"); 0 (default) = not set. Can enlarge as well as shrink.
+    /// With <see cref="MaintainAspectRatio"/> the height follows (or, when <see cref="ResizeHeightPixels"/> is also set, the image
+    /// fits inside both); without it, only the width changes unless <see cref="ResizeHeightPixels"/> is set too. Applied after
+    /// <see cref="Crop"/>, <see cref="Rotate"/> and the flips, and before <see cref="MaxWidth"/>/<see cref="MaxHeight"/>. When a resize
+    /// is asked for, the size-driven passes lower only the JPEG quality and never shrink the image below it.
+    /// Cannot be combined with <see cref="ResizeWidthPercent"/>/<see cref="ResizeHeightPercent"/>.
     /// </summary>
-    public int ResizeWidth { get; set; }
+    public int ResizeWidthPixels { get; set; }
 
-    /// <summary>Resize to this height in pixels; 0 (default) = not set. Works like <see cref="ResizeWidth"/>.</summary>
-    public int ResizeHeight { get; set; }
+    /// <summary>Resize to this height, in pixels (Paint: "Pixels", "Vertical"); 0 (default) = not set. Works like <see cref="ResizeWidthPixels"/>.</summary>
+    public int ResizeHeightPixels { get; set; }
 
     /// <summary>
-    /// Resize by this percentage of the current size (50 = half, 200 = double); 0 (default) = not set. Scales both dimensions, so
-    /// the proportions are always kept. Cannot be combined with <see cref="ResizeWidth"/> or <see cref="ResizeHeight"/>.
+    /// Resize the width to this percentage of the current width (Paint: "Percentage", "Horizontal"): 50 = half, 200 = double;
+    /// 0 (default) = not set. With <see cref="MaintainAspectRatio"/> the height gets the same percentage (or, when
+    /// <see cref="ResizeHeightPercent"/> is also set, the smaller of the two is used for both); without it, only the width changes
+    /// unless <see cref="ResizeHeightPercent"/> is set too. Otherwise works like <see cref="ResizeWidthPixels"/>, and cannot be combined with it.
     /// </summary>
-    public double ResizePercentage { get; set; }
+    public double ResizeWidthPercent { get; set; }
+
+    /// <summary>Resize the height to this percentage of the current height (Paint: "Percentage", "Vertical"); 0 (default) = not set. Works like <see cref="ResizeWidthPercent"/>.</summary>
+    public double ResizeHeightPercent { get; set; }
 
     /// <summary>
-    /// Keep the proportions when <see cref="ResizeWidth"/>/<see cref="ResizeHeight"/> are used, like Paint's "Maintain aspect ratio".
-    /// Default true. Set false to stretch to exactly the width and height given.
+    /// Keep the proportions, like Paint's "Maintain aspect ratio", for both pixel and percentage resizing. Default true.
+    /// Set false to stretch to exactly the width and height given.
     /// </summary>
     public bool MaintainAspectRatio { get; set; } = true;
 
@@ -122,7 +131,11 @@ public sealed class ImageCompressionOptions
     internal bool HasEdits => HasResize || MaxWidth > 0 || MaxHeight > 0 || Crop != null || Rotate != Rotation.None || FlipHorizontal || FlipVertical;
 
     /// <summary>Whether an explicit resize (pixels or percentage) was asked for.</summary>
-    internal bool HasResize => ResizeWidth > 0 || ResizeHeight > 0 || ResizePercentage > 0;
+    internal bool HasResize => HasPixelResize || HasPercentResize;
+
+    internal bool HasPixelResize => ResizeWidthPixels > 0 || ResizeHeightPixels > 0;
+
+    internal bool HasPercentResize => ResizeWidthPercent > 0 || ResizeHeightPercent > 0;
 
     /// <summary>Rejects values that could never produce a sensible result (a shrink factor of 1 or more would never shrink, etc.).</summary>
     internal void Validate()
@@ -136,12 +149,15 @@ public sealed class ImageCompressionOptions
         if (MaxDegreeOfParallelism < 0) throw new ArgumentOutOfRangeException(nameof(MaxDegreeOfParallelism), MaxDegreeOfParallelism, "Must be 0 (all cores) or more.");
         if (MaxWidth < 0) throw new ArgumentOutOfRangeException(nameof(MaxWidth), MaxWidth, "Must be 0 (no limit) or more.");
         if (MaxHeight < 0) throw new ArgumentOutOfRangeException(nameof(MaxHeight), MaxHeight, "Must be 0 (no limit) or more.");
-        if (ResizeWidth < 0) throw new ArgumentOutOfRangeException(nameof(ResizeWidth), ResizeWidth, "Must be 0 (not set) or more.");
-        if (ResizeHeight < 0) throw new ArgumentOutOfRangeException(nameof(ResizeHeight), ResizeHeight, "Must be 0 (not set) or more.");
-        if (!(ResizePercentage >= 0 && ResizePercentage <= 100_000))
-            throw new ArgumentOutOfRangeException(nameof(ResizePercentage), ResizePercentage, "Must be 0 (not set) or a positive percentage.");
-        if (ResizePercentage > 0 && (ResizeWidth > 0 || ResizeHeight > 0))
-            throw new ArgumentOutOfRangeException(nameof(ResizePercentage), ResizePercentage, "Cannot be combined with ResizeWidth or ResizeHeight.");
+        if (ResizeWidthPixels < 0) throw new ArgumentOutOfRangeException(nameof(ResizeWidthPixels), ResizeWidthPixels, "Must be 0 (not set) or more.");
+        if (ResizeHeightPixels < 0) throw new ArgumentOutOfRangeException(nameof(ResizeHeightPixels), ResizeHeightPixels, "Must be 0 (not set) or more.");
+        if (!(ResizeWidthPercent >= 0 && ResizeWidthPercent <= 100_000))
+            throw new ArgumentOutOfRangeException(nameof(ResizeWidthPercent), ResizeWidthPercent, "Must be 0 (not set) or a positive percentage.");
+        if (!(ResizeHeightPercent >= 0 && ResizeHeightPercent <= 100_000))
+            throw new ArgumentOutOfRangeException(nameof(ResizeHeightPercent), ResizeHeightPercent, "Must be 0 (not set) or a positive percentage.");
+        if (HasPixelResize && HasPercentResize)
+            throw new ArgumentOutOfRangeException(ResizeWidthPercent > 0 ? nameof(ResizeWidthPercent) : nameof(ResizeHeightPercent),
+                "Resize by pixels or by percent, not both: set ResizeWidthPixels/ResizeHeightPixels or ResizeWidthPercent/ResizeHeightPercent.");
         if (Crop is { } crop && (crop.X < 0 || crop.Y < 0 || crop.Width < 1 || crop.Height < 1))
             throw new ArgumentOutOfRangeException(nameof(Crop), crop, "X and Y must be 0 or more, Width and Height at least 1.");
         if (!Enum.IsDefined(Rotate)) throw new ArgumentOutOfRangeException(nameof(Rotate), Rotate, "Not a known rotation.");

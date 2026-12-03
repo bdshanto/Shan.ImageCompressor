@@ -1,19 +1,28 @@
 // dotnet run -- resize-percent
-// Resize by a percentage of the current size, like Paint's "Percentage" option. Both sides scale, so proportions are kept.
-// 50 = half, 200 = double. Cannot be combined with ResizeWidth/ResizeHeight.
+// Resize by PERCENT, like Paint's Resize dialog with "Percentage" chosen. 100 = unchanged, 50 = half, 200 = double.
+//   ResizeWidthPercent  - Paint's "Horizontal": the new width as a percent of the current width
+//   ResizeHeightPercent - Paint's "Vertical": the new height as a percent of the current height
+//   MaintainAspectRatio - Paint's checkbox (default true): give one and the other gets the same percent
+// Use percent or pixels, not both. For resizing by pixels instead, see PixelResize.cs.
 namespace Shan.ImageCompressor.Examples.Samples;
 
 internal static class PercentageResize
 {
     public static Task Run(SampleInput input)
     {
-        foreach (var percentage in new[] { 25.0, 50.0, 75.0, 150.0 })
+        foreach (var (label, options) in new (string, ImageCompressionOptions)[]
         {
-            var result = ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizePercentage = percentage });
-            Out.Show($"ResizePercentage = {percentage}", result);
+            ("50 % (both sides)", new() { ResizeWidthPercent = 50 }),
+            ("25 % (both sides)", new() { ResizeHeightPercent = 25 }),
+            ("150 % (enlarge)", new() { ResizeWidthPercent = 150 }),
+            ("50 % wide, 100 % tall (squeezed)", new() { ResizeWidthPercent = 50, MaintainAspectRatio = false }),
+            ("50 % wide, 75 % tall", new() { ResizeWidthPercent = 50, ResizeHeightPercent = 75, MaintainAspectRatio = false }),
+        })
+        {
+            Out.Show(label, ImageCompressor.Compress(input.Bytes, options));
         }
 
-        var half = ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizePercentage = 50 });
+        var half = ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizeWidthPercent = 50 });
         Out.Save(half, "resized-50-percent");
         half.Content.Dispose();
         return Task.CompletedTask;

@@ -12,7 +12,7 @@ internal static class Errors
         Out.Try("too many pixels", () => ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { TargetSizeBytes = 1, MaxPixels = 10_000 }));
         Out.Try("animated WebP (detected, not supported)", () => ImageCompressor.Compress(Out.AnimatedWebP(), new ImageCompressionOptions { TargetSizeBytes = 1 }));
         Out.Try("bad option (ShrinkFactor = 1.5)", () => ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ShrinkFactor = 1.5 }));
-        Out.Try("percentage and pixels together", () => ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizePercentage = 50, ResizeWidth = 100 }));
+        Out.Try("percentage and pixels together", () => ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizeWidthPercent = 50, ResizeWidthPixels = 100 }));
         return Task.CompletedTask;
     }
 }

@@ -9,7 +9,7 @@ internal static class Filters
     {
         foreach (var filter in Enum.GetValues<ResizeFilter>())
         {
-            var result = ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizeWidth = 400, Filter = filter });
+            var result = ImageCompressor.Compress(input.Bytes, new ImageCompressionOptions { ResizeWidthPixels = 400, Filter = filter });
             Out.Show($"400 px wide with {filter}", result);
             Out.Save(result, $"filter-{filter}");
         }

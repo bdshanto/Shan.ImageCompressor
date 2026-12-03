@@ -130,39 +130,47 @@ public static class ImageCompressor
         return image;
     }
 
-    /// <summary>The size an explicit Paint-style resize (ResizeWidth/ResizeHeight or ResizePercentage) asks for; the image's own size when none is set.</summary>
+    /// <summary>
+    /// The size a Paint-style resize asks for (in pixels or in percent, see <see cref="ImageCompressionOptions.ResizeWidthPixels"/>);
+    /// the image's own size when none is set.
+    /// </summary>
     private static (int Width, int Height) ResizeTo(int width, int height, ImageCompressionOptions options, ref bool edited)
     {
         if (!options.HasResize) return (width, height);
-        static int Scale(int size, double factor) => (int)Math.Max(1, Math.Min(int.MaxValue, Math.Round(size * factor)));
 
-        int w = width, h = height;
-        if (options.ResizePercentage > 0)
+        // Both ways come down to a scale factor per side; null = that side was not given.
+        double? byWidth, byHeight;
+        if (options.HasPixelResize)
         {
-            var factor = options.ResizePercentage / 100;
-            (w, h) = (Scale(width, factor), Scale(height, factor));
-        }
-        else if (!options.MaintainAspectRatio)
-        {
-            if (options.ResizeWidth > 0) w = options.ResizeWidth;
-            if (options.ResizeHeight > 0) h = options.ResizeHeight;
+            byWidth = options.ResizeWidthPixels > 0 ? (double)options.ResizeWidthPixels / width : null;
+            byHeight = options.ResizeHeightPixels > 0 ? (double)options.ResizeHeightPixels / height : null;
         }
         else
         {
-            // One side given: the other follows. Both given: fit inside them, like MaxWidth/MaxHeight but free to enlarge.
-            var byWidth = options.ResizeWidth > 0 ? (double)options.ResizeWidth / width : double.MaxValue;
-            var byHeight = options.ResizeHeight > 0 ? (double)options.ResizeHeight / height : double.MaxValue;
-            (w, h) = byWidth <= byHeight
-                ? (options.ResizeWidth, Scale(height, byWidth))
-                : (Scale(width, byHeight), options.ResizeHeight);
+            byWidth = options.ResizeWidthPercent > 0 ? options.ResizeWidthPercent / 100 : null;
+            byHeight = options.ResizeHeightPercent > 0 ? options.ResizeHeightPercent / 100 : null;
         }
 
+        if (options.MaintainAspectRatio)
+        {
+            // One side given: the other follows. Both given: the smaller wins, so the image fits inside both.
+            var scale = Math.Min(byWidth ?? double.MaxValue, byHeight ?? double.MaxValue);
+            byWidth = byHeight = scale;
+        }
+
+        static int Scale(int size, double? factor) => factor is { } f ? (int)Math.Max(1, Math.Min(int.MaxValue, Math.Round(size * f))) : size;
+        var (w, h) = (Scale(width, byWidth), Scale(height, byHeight));
+
         if ((long)w * h > options.MaxPixels)
-            throw new ArgumentOutOfRangeException(options.ResizePercentage > 0 ? nameof(options.ResizePercentage) : nameof(options.ResizeWidth),
-                $"Resizing to {w} x {h} would exceed MaxPixels ({options.MaxPixels}).");
+            throw new ArgumentOutOfRangeException(ResizeOption(options), $"Resizing to {w} x {h} would exceed MaxPixels ({options.MaxPixels}).");
         if (w != width || h != height) edited = true;
         return (w, h);
     }
+
+    /// <summary>The name of the resize option in use, for an error message.</summary>
+    private static string ResizeOption(ImageCompressionOptions options) => options.HasPixelResize
+        ? options.ResizeWidthPixels > 0 ? nameof(options.ResizeWidthPixels) : nameof(options.ResizeHeightPixels)
+        : options.ResizeWidthPercent > 0 ? nameof(options.ResizeWidthPercent) : nameof(options.ResizeHeightPercent);
 
     /// <summary>The size to start from: the image itself, or scaled down (never up) to fit inside MaxWidth × MaxHeight.</summary>
     private static (int Width, int Height) FitBox(int width, int height, ImageCompressionOptions options, ref bool edited)
@@ -183,8 +191,8 @@ public static class ImageCompressor
         var frames = new List<GifFrame>();
         foreach (var f in animation.Frames) frames.Add(new GifFrame(ApplyEdits(f.Image, options, ref edited), f.DelayCentiseconds));
         var (width, height) = ResizeTo(frames[0].Image.Width, frames[0].Image.Height, options, ref edited);
-        if ((long)width * height * frames.Count > options.MaxPixels)
-            throw new ArgumentOutOfRangeException(options.ResizePercentage > 0 ? nameof(options.ResizePercentage) : nameof(options.ResizeWidth),
+        if (options.HasResize && (long)width * height * frames.Count > options.MaxPixels)
+            throw new ArgumentOutOfRangeException(ResizeOption(options),
                 $"Resizing every frame to {width} x {height} would exceed MaxPixels ({options.MaxPixels}).");
         (width, height) = FitBox(width, height, options, ref edited);
         if (untouched != null && !edited)

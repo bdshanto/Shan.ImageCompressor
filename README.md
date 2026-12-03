@@ -58,7 +58,7 @@ Those libraries are far broader (drawing, text, filters, more formats to write);
 - Applies EXIF orientation, and drops all metadata (EXIF/GPS/XMP/IPTC) — a decoded-and-re-encoded image carries none
 - **Animated GIFs stay animated**: every frame, its timing and the loop count are kept, and the palette and pixels are reduced until the file fits
 - **WebP** input, lossy and lossless (including transparency), decoded bit-for-bit like libwebp
-- Resize by pixels or percentage like Paint (`ResizeWidth`/`ResizeHeight`/`ResizePercentage`, with `MaintainAspectRatio`), resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
+- Resize like Paint, by pixels (`ResizeWidthPixels`/`ResizeHeightPixels`) or by percent (`ResizeWidthPercent`/`ResizeHeightPercent`), with `MaintainAspectRatio`, resize to a box (`MaxWidth`/`MaxHeight`), crop, rotate, mirror, and pick the resize filter (box, bilinear, bicubic, Lanczos)
 - Images already within the target size are returned untouched (unless you asked for an edit that changes the pixels)
 - Refuses oversized images (`MaxPixels`) before allocating pixel memory, so a small file can't expand into gigabytes
 
@@ -124,8 +124,8 @@ dotnet run --project samples/Shan.ImageCompressor.Examples -- list              
 | `target-size` | `TargetSizeKilobytes` (and `TargetSizeBytes`) | `TargetSize.cs` |
 | `auto-shrink` | How quality and dimensions step down to fit | `AutoShrink.cs` |
 | `output-format` | Auto, JPEG or PNG output | `OutputFormatChoice.cs` |
-| `resize` | Resize by pixels, like Paint | `PixelResize.cs` |
-| `resize-percent` | Resize by percentage, like Paint | `PercentageResize.cs` |
+| `resize` | Resize by pixels, like Paint (`ResizeWidthPixels`/`ResizeHeightPixels`) | `PixelResize.cs` |
+| `resize-percent` | Resize by percent, like Paint (`ResizeWidthPercent`/`ResizeHeightPercent`) | `PercentageResize.cs` |
 | `fit-box` | `MaxWidth`/`MaxHeight` | `FitBox.cs` |
 | `crop` | `Crop` | `Crop.cs` |
 | `rotate-flip` | `Rotate`, `FlipHorizontal`, `FlipVertical` | `RotateFlip.cs` |
@@ -196,17 +196,33 @@ new ImageCompressionOptions { TargetSizeKilobytes = 2.5 };   // decimals are fin
 
 The default is 768 KB. If you already have a byte count (for example from a config value), `TargetSizeBytes` is the same setting in bytes; set either one, and the last one set wins.
 
-### Resizing by pixels or percentage (like Paint)
+### Resizing like Paint: by pixels or by percent
 
-Works like the Resize dialog in Windows Paint: give pixels or a percentage, keep the proportions or not. Unlike `MaxWidth`/`MaxHeight` it **can enlarge**.
+Works like the Resize dialog in Windows Paint, which has two ways to give the new size. Each has a horizontal (width) and a vertical (height) value, and `MaintainAspectRatio` (default true) works the same way for both. Unlike `MaxWidth`/`MaxHeight` it **can enlarge**.
+
+| Paint | By pixels | By percent |
+|---|---|---|
+| Horizontal | `ResizeWidthPixels` | `ResizeWidthPercent` |
+| Vertical | `ResizeHeightPixels` | `ResizeHeightPercent` |
+| Maintain aspect ratio | `MaintainAspectRatio` | `MaintainAspectRatio` |
+
+**By pixels**
 
 ```csharp
-new ImageCompressionOptions { ResizeWidth = 800 };                    // 800 wide, height follows the proportions
-new ImageCompressionOptions { ResizeHeight = 600 };                   // 600 tall, width follows
-new ImageCompressionOptions { ResizeWidth = 800, ResizeHeight = 600 }; // fit inside 800 x 600, keeping the proportions
-new ImageCompressionOptions { ResizeWidth = 800, ResizeHeight = 600,
-                              MaintainAspectRatio = false };          // exactly 800 x 600, stretched if need be
-new ImageCompressionOptions { ResizePercentage = 50 };                // half the width and height (200 = double)
+new ImageCompressionOptions { ResizeWidthPixels = 800 };                           // 800 px wide, height follows
+new ImageCompressionOptions { ResizeHeightPixels = 600 };                          // 600 px tall, width follows
+new ImageCompressionOptions { ResizeWidthPixels = 800, ResizeHeightPixels = 600 }; // fit inside 800 x 600
+new ImageCompressionOptions { ResizeWidthPixels = 800, ResizeHeightPixels = 600,
+                              MaintainAspectRatio = false };                       // exactly 800 x 600, stretched if need be
+```
+
+**By percent** (100 = unchanged, 50 = half, 200 = double)
+
+```csharp
+new ImageCompressionOptions { ResizeWidthPercent = 50 };                           // half size: the height gets 50 % too
+new ImageCompressionOptions { ResizeWidthPercent = 200 };                          // double size
+new ImageCompressionOptions { ResizeWidthPercent = 50, ResizeHeightPercent = 75,
+                              MaintainAspectRatio = false };                       // 50 % wide, 75 % tall
 ```
 
 A complete example: resize a photo to 1024 x 768 pixels and save it.
@@ -218,8 +234,8 @@ var bytes = File.ReadAllBytes("photo.jpg");                 // say it is 4000 x 
 
 var result = ImageCompressor.Compress(bytes, new ImageCompressionOptions
 {
-    ResizeWidth = 1024,                                       // pixels, like Paint's "Horizontal"
-    ResizeHeight = 768,                                       // pixels, like Paint's "Vertical"
+    ResizeWidthPixels = 1024,                                 // Paint: Pixels, Horizontal
+    ResizeHeightPixels = 768,                                 // Paint: Pixels, Vertical
     MaintainAspectRatio = false,                              // Paint's checkbox; true would fit inside 1024 x 768
     TargetSizeKilobytes = 300,                                // optional: also keep the file at or under 300 KB
 });
@@ -229,7 +245,14 @@ result.Content.CopyTo(output);                               // a 1024 x 768 JPE
 result.Content.Dispose();
 ```
 
-With `MaintainAspectRatio = false` and only one side given, the other side stays as it is. `ResizePercentage` cannot be combined with `ResizeWidth`/`ResizeHeight`. Once you ask for a size, the size-driven passes only lower JPEG quality (or the GIF palette) and never shrink below it, so raise `TargetSizeKilobytes` if you care more about the exact size than the file size. An enlargement past `MaxPixels` throws `ArgumentOutOfRangeException`. `Filter = ResizeFilter.Box` (the default) keeps hard pixel edges when enlarging; `Triangle`, `CatmullRom` and `Lanczos3` smooth them.
+The same with percent: `ResizeWidthPercent = 25` turns the 4000 x 3000 photo into 1000 x 750.
+
+Rules, the same as Paint's:
+- With `MaintainAspectRatio = true`, give one side and the other follows. Give both and the image fits inside both (by percent, the smaller one is used).
+- With `MaintainAspectRatio = false`, each side gets its own value, and a side you leave at 0 stays as it is.
+- Use pixels or percent, not both: mixing them throws `ArgumentOutOfRangeException`.
+
+Once you ask for a size, the size-driven passes only lower JPEG quality (or the GIF palette) and never shrink below it, so raise `TargetSizeKilobytes` if you care more about the exact size than the file size. An enlargement past `MaxPixels` throws `ArgumentOutOfRangeException`. `Filter = ResizeFilter.Box` (the default) keeps hard pixel edges when enlarging; `Triangle`, `CatmullRom` and `Lanczos3` smooth them.
 
 ### Animated GIF
 
