@@ -109,12 +109,36 @@ Your numbers will differ with the picture: noisy, detailed photos shrink less th
 
 A runnable tour of every feature lives in [`samples/Shan.ImageCompressor.Examples`](samples/Shan.ImageCompressor.Examples/Program.cs):
 
+Each feature is its own small sample in [`Samples/`](samples/Shan.ImageCompressor.Examples/Samples), so you can read and run just the one you need:
+
 ```
-dotnet run --project samples/Shan.ImageCompressor.Examples            # builds a test picture in memory
-dotnet run --project samples/Shan.ImageCompressor.Examples photo.jpg  # or use your own (shows metadata and colour too)
+dotnet run --project samples/Shan.ImageCompressor.Examples                       # run every sample on a built-in test picture
+dotnet run --project samples/Shan.ImageCompressor.Examples -- resize             # run one sample by name
+dotnet run --project samples/Shan.ImageCompressor.Examples -- resize photo.jpg   # ... on your own image
+dotnet run --project samples/Shan.ImageCompressor.Examples -- list               # show the names
 ```
 
-It covers compression, resizing, editing (box, crop, rotate, mirror, filters), output formats, metadata and colour, an animated GIF, a WebP, detection, async and cancellation, and error handling. The animated GIF and the WebP it uses are small samples built into the project, so nothing needs to be on disk.
+| Name | Shows | File |
+|---|---|---|
+| `basic` | Compress to a file size | `BasicCompression.cs` |
+| `target-size` | `TargetSizeKilobytes` (and `TargetSizeBytes`) | `TargetSize.cs` |
+| `auto-shrink` | How quality and dimensions step down to fit | `AutoShrink.cs` |
+| `output-format` | Auto, JPEG or PNG output | `OutputFormatChoice.cs` |
+| `resize` | Resize by pixels, like Paint | `PixelResize.cs` |
+| `resize-percent` | Resize by percentage, like Paint | `PercentageResize.cs` |
+| `fit-box` | `MaxWidth`/`MaxHeight` | `FitBox.cs` |
+| `crop` | `Crop` | `Crop.cs` |
+| `rotate-flip` | `Rotate`, `FlipHorizontal`, `FlipVertical` | `RotateFlip.cs` |
+| `filters` | The four resize filters, saved side by side | `Filters.cs` |
+| `animated-gif` | Animated GIF stays animated | `AnimatedGif.cs` |
+| `webp` | WebP input | `WebP.cs` |
+| `metadata` | `KeepMetadata`, `ConvertToSrgb` (pass your own photo) | `Metadata.cs` |
+| `detect` | `DetectFormat`, `DetectFormatAsync` | `Detection.cs` |
+| `async` | Streams, cancellation, `MaxDegreeOfParallelism` | `AsyncStreams.cs` |
+| `errors` | The exceptions and what they carry | `Errors.cs` |
+| `fallback` | Keep the original when a format is not supported | `Fallback.cs` |
+
+The animated GIF and the WebP are small samples built into the project, so nothing needs to be on disk. Output files go to a `Shan.ImageCompressor.Examples` folder in your temp directory.
 
 ### Resizing to fit a size
 
