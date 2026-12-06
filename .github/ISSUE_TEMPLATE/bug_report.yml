@@ -1,0 +1,70 @@
+name: Bug report
+description: Something doesn't work, or an image comes out wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Rough reports are fine, fill in what you can.
+
+        **Security problem?** (a file that hangs the decoder, eats memory, or crashes with an unexpected exception) please don't post it here. Use the private report option described in [SECURITY.md](https://github.com/bdshanto/Shan.ImageCompressor/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Library version
+      placeholder: e.g. 2.1.0
+    validations:
+      required: true
+  - type: input
+    id: dotnet
+    attributes:
+      label: .NET version and OS
+      placeholder: e.g. .NET 8, Windows 11 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Input format
+      description: Pick the one that's closest. Bytes decide the format, not the file extension.
+      options:
+        - JPEG
+        - PNG
+        - GIF
+        - Animated GIF
+        - WebP
+        - BMP
+        - TIFF
+        - TGA
+        - PNM
+        - QOI
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead? If there was an exception, paste the type and message.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce it
+      description: The code you ran, including the `ImageCompressionOptions` you passed. A few lines is plenty.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: The image
+      description: |
+        Attach it if you can, or describe it (size, file size, "progressive JPEG with an EXIF rotation", and so on).
+        Please don't upload photos of other people or private documents. A small image you generated yourself that shows the same problem is ideal.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Did it work in an older version? Does it only happen with certain options?

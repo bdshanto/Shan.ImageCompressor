@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest something the library should do
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you write this up, a few things are already decided: the library has **no package dependencies** and the codecs are our own code, so requests that need an imaging, hashing or logging package, or code copied from ImageSharp, won't fit. Everything else is fair game.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem, not just the solution. "I need uploads under 200 KB but keep getting 400 KB" is more useful than "add an option".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: If you have an API in mind, a short code sketch helps.
+      render: csharp
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What do you do today?
+      description: Any workaround, or another library that does this well, is good to know.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - "No, I'm just suggesting it"
+        - "Yes, I'd like to send a pull request"
+        - "Maybe, if I get some pointers"
+    validations:
+      required: true

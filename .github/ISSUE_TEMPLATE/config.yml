@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/bdshanto/Shan.ImageCompressor/security/advisories/new
+    about: A file that hangs the decoder, uses huge amounts of memory or crashes unexpectedly. Please don't post these in a public issue.
