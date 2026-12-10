@@ -90,7 +90,7 @@ What that means in practice:
 
 - Upload less: a 4.9 MB photo becomes 0.7 MB, so uploads finish about 6× sooner and the same storage holds about 6× more images.
 - A photo saved as PNG is the biggest win, because it is lossless and the library converts it to JPEG. If it has real transparency it stays PNG and is only resized.
-- The result always lands at or under the target, instead of whatever size the camera produced.
+- You choose the size, instead of taking whatever the camera produced. The target can be missed when it can't be reached within `MinQuality`, `MinWidth` and `MaxPasses`; you then get the last attempt, so check `result.Content.Length` if the limit is strict.
 - A file already at or under the target is returned untouched, so small images are never made worse.
 
 The other formats, with a 300 KB target:
